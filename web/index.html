@@ -208,6 +208,7 @@ body {
 .stop-row .tag { margin-left: 6px; font-size: 11px; color: var(--bus-ink); font-weight: 600; }
 .stop-row .tag.c { color: var(--commute); }
 .stop-row .xfer { margin-left: 6px; font-size: 11px; color: var(--ink-soft); }
+.stop-row .ars { margin-left: 6px; font-size: 11px; color: var(--ink-soft); font-variant-numeric: tabular-nums; letter-spacing: 0.02em; }
 .hint {
   margin: 0;
   padding-block: 0 12px;
@@ -519,7 +520,7 @@ body {
     // stop names: commute stops first (with what happens there), then termini, majors, rest
     const labelled = [];
     const placeLabel = (v, lines) => {
-      const sizes = lines.map((t, k) => k === 0 ? (v.st.c ? 13 : v.st.p === 3 ? 12.5 : v.st.p === 2 ? 12 : 11) : 11);
+      const sizes = lines.map((t, k) => k === 0 ? (v.st.c ? 13 : v.st.p === 3 ? 12.5 : v.st.p === 2 ? 12 : 11) : (k === 2 ? 10 : 11));
       const w = Math.max(...lines.map((t, k) => textW(t, sizes[k])));
       const h = sizes.reduce((a, b) => a + b + 2, 0);
       const r = markerR(v);
@@ -544,7 +545,7 @@ body {
       return false;
     };
     const order = vis.slice().sort((a, b) => b.rank - a.rank || b.st.r.length - a.st.r.length);
-    for (const v of order.filter(v => v.st.c)) placeLabel(v, [v.st.n, v.st.c]);
+    for (const v of order.filter(v => v.st.c)) placeLabel(v, v.st.a && v.st.a.length ? [v.st.n, v.st.c, v.st.a.join(' · ')] : [v.st.n, v.st.c]);
 
     // subway stations: all with the 역 button, or those of a selected line
     const stVis = [];
@@ -637,10 +638,10 @@ body {
         const size = l.sizes[k];
         y += (size + 2) / 2;
         const strong = k === 0 && (l.st.c || l.st.p >= 2);
-        ctx.font = `${k === 0 ? (strong ? 700 : 500) : 600} ${size}px ${FONT}`;
+        ctx.font = `${k === 0 ? (strong ? 700 : 500) : (k === 2 ? 500 : 600)} ${size}px ${FONT}`;
         ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(255, 253, 247, 0.96)';
         ctx.strokeText(t, l.x, y);
-        ctx.fillStyle = k === 1 ? COL.commute : (l.st.p === 1 && !l.st.c ? '#57534A' : COL.label);
+        ctx.fillStyle = k === 1 ? COL.commute : (k === 2 ? '#6E6A5C' : (l.st.p === 1 && !l.st.c ? '#57534A' : COL.label));
         ctx.fillText(t, l.x, y);
         y += (size + 2) / 2;
       });
@@ -727,6 +728,8 @@ body {
       const idx = document.createElement('span'); idx.className = 'idx'; idx.textContent = k + 1;
       const dot = document.createElement('span'); dot.className = 'dot';
       const name = document.createElement('span'); name.className = 'name'; name.textContent = st.n;
+      const arsNo = (b.ars || [])[k];
+      if (arsNo) { const a = document.createElement('span'); a.className = 'ars'; a.textContent = arsNo; name.append(a); }
       const tag = (text, cls) => { const t = document.createElement('span'); t.className = 'tag' + (cls ? ' ' + cls : ''); t.textContent = text; name.append(t); };
       if (k === 0) tag(b.part ? '승차' : '기점');
       else if (b.part && k === b.stops.length - 1) tag('하차');

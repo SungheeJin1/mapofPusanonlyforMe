@@ -12,6 +12,7 @@ import math
 import pathlib
 import re
 import sys
+import xml.etree.ElementTree as ET
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import build_map as bm  # noqa: E402
@@ -45,6 +46,19 @@ def samples(line: LineString, step=40.0):
         ang = math.degrees(math.atan2(q.y - p.y, q.x - p.x))
         out.append([r1(p.x), r1(p.y), round(ang)])
         d += step
+    return out
+
+
+def ars_numbers(lineid):
+    """{stop index on the route: ARS number} from the raw BIMS route response."""
+    f = DATA / "bus_raw" / f"busInfoByRouteId_{lineid}.xml"
+    if not f.exists():
+        return {}
+    out = {}
+    for it in ET.parse(f).getroot().iter("item"):
+        idx, ars = it.findtext("bstopidx"), it.findtext("arsno")
+        if idx and ars:
+            out[int(idx)] = ars.strip()
     return out
 
 
@@ -102,11 +116,13 @@ def main():
 
     # one stop entry per name (both directions' poles merged), split if far apart
     stops, index = [], {}
-    seq = {}
+    seq, seq_ars = {}, {}
     for no in ORDER:
-        seq[no] = []
+        seq[no], seq_ars[no] = [], []
         for line in stop_data.get(no, []):
+            ars = ars_numbers(line["lineid"])
             for s in cut(no, line["stops"]):
+                a = ars.get(s["idx"], "")
                 x, y = bm.proj(s["lon"], s["lat"])
                 cand = [i for i in index.get(s["name"], []) if math.dist((stops[i]["x"], stops[i]["y"]), (x, y)) < 40]
                 if cand:
@@ -116,20 +132,24 @@ def main():
                     st["x"], st["y"], st["_k"] = (st["x"] * k + x) / (k + 1), (st["y"] * k + y) / (k + 1), k + 1
                 else:
                     i = len(stops)
-                    stops.append({"n": s["name"], "x": x, "y": y, "r": [], "p": 1, "_k": 1})
+                    stops.append({"n": s["name"], "x": x, "y": y, "r": [], "a": [], "p": 1, "_k": 1})
                     index.setdefault(s["name"], []).append(i)
                 st = stops[i]
                 if no not in st["r"]:
                     st["r"].append(no)
                 if s["idx"] == 1 or s.get("rpoint"):
                     st["p"] = 3
+                if a and a not in st["a"]:
+                    st["a"].append(a)
                 if not seq[no] or seq[no][-1] != i:
                     seq[no].append(i)
+                    seq_ars[no].append(a)
     for st in stops:
         if st["p"] < 3 and (len(st["r"]) >= 2 or LANDMARK.search(st["n"])):
             st["p"] = 2
         st["x"], st["y"] = r1(st["x"]), r1(st["y"])
         del st["_k"]
+        st["a"].sort()
 
     buses = []
     for no in ORDER:
@@ -152,6 +172,7 @@ def main():
             "from": first[0]["name"],
             "turn": turn,
             "stops": seq[no],
+            "ars": seq_ars[no],
             "km": round(km, 1),
             "part": no in SEGMENTS,
         })
