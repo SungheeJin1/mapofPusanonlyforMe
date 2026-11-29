@@ -174,7 +174,7 @@ def drop_spurs(pts, max_len=150.0, tol=5.0):
 
 # Routes used only for part of their length: draw just this stretch.
 # lineno -> (first stop name, text contained in the last stop's name)
-SEGMENTS = {"54": ("엘지아파트", "연산교차로")}
+SEGMENTS = {"54": ("엘지아파트", "연산교차로"), "121": ("동래역", "부산대학교정문")}
 
 
 def cut(lineno, stops):
