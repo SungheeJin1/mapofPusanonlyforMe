@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8" ?>
+
+
+<response>
+<header>
+<resultCode>00</resultCode>
+<resultMsg>NORMAL SERVICE</resultMsg>
+</header>
+<body>
+<items>
+<item>
+<lineid>5200121000</lineid>
+<buslinenum>121</buslinenum>
+<bustype>일반버스</bustype>
+<startpoint>금곡동</startpoint>
+<endpoint>장전역</endpoint>
+<companyid>삼진</companyid>
+<headway>18</headway>
+<firsttime>05:00</firsttime>
+<endtime>22:15</endtime>
+<headwaypeak>28</headwaypeak>
+<headwaynorm>28</headwaynorm>
+<headwayholi>28</headwayholi>
+</item>
+</items>
+</body>
+</response>
