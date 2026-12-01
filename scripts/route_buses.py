@@ -174,7 +174,7 @@ def drop_spurs(pts, max_len=150.0, tol=5.0):
 
 # Routes used only for part of their length: draw just this stretch.
 # lineno -> (first stop name, text contained in the last stop's name)
-SEGMENTS = {"54": ("엘지아파트", "연산교차로"), "121": ("동래역", "부산대학교정문")}
+SEGMENTS = {"54": ("엘지아파트", "연산교차로"), "121": ("동래역", "부산대학교정문"), "80": ("사직운동장", "부산대학교정문")}
 
 
 def cut(lineno, stops):
@@ -182,11 +182,18 @@ def cut(lineno, stops):
     if lineno not in SEGMENTS:
         return stops
     a, b = SEGMENTS[lineno]
+    # the shortest a -> b stretch: a route can pass `a` in both directions (80 at 사직운동장),
+    # and only the pole just before `b` is the one actually ridden
+    best = None
     for i, st in enumerate(stops):
         if st["name"] == a:
             for j in range(i + 1, len(stops)):
                 if b in stops[j]["name"]:
-                    return stops[i:j + 1]
+                    if best is None or j - i < best[1] - best[0]:
+                        best = (i, j)
+                    break
+    if best:
+        return stops[best[0]:best[1] + 1]
     print(f"  {lineno}: segment {a} -> {b} not found; keeping the whole route", file=sys.stderr)
     return stops
 
