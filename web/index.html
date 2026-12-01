@@ -273,6 +273,16 @@ body {
     sub: { '1': C('--line1'), '2': C('--line2'), '3': C('--line3') },
   };
   const FONT = C('--font');
+  // with two or more buses on, each gets its own colour (the first keeps the usual lime);
+  // chosen away from subway orange / green / brown and the red commute dots
+  const MULTI = [
+    { f: '#3B82D6', k: '#1D5598', t: '#FFFFFF' },   // blue
+    { f: '#9466DA', k: '#62399F', t: '#FFFFFF' },   // purple
+    { f: '#E0559C', k: '#A2306A', t: '#FFFFFF' },   // pink
+    { f: '#1FA89C', k: '#0E6F66', t: '#FFFFFF' },   // teal
+    { f: '#3E4652', k: '#1F242B', t: '#FFFFFF' },   // charcoal
+    { f: '#98A3AF', k: '#5F6A76', t: '#1F242B' },   // light slate
+  ];
 
   // Stops from the two commute pages (과외 출퇴근길, DYB 알바 버스 약도), with what happens there.
   // name -> what happens there, and the routes it is used for (to pick the right pole)
@@ -340,6 +350,12 @@ body {
   const selBuses = () => sel.filter(k => k.startsWith('bus:')).map(k => k.slice(4));
   const selSubs = () => sel.filter(k => k.startsWith('sub:')).map(k => k.slice(4));
   const focusKey = () => sel[sel.length - 1] || null;
+  const LIME = { f: COL.bus, k: COL.busInk, t: COL.busText };
+  function busCol(no) {
+    const on = selBuses();
+    const i = on.indexOf(no);
+    return on.length < 2 || i <= 0 ? LIME : MULTI[(i - 1) % MULTI.length];
+  }
 
   // ---------- view ----------
   function resize() {
@@ -468,12 +484,16 @@ body {
       ctx.strokeStyle = COL.sub[n]; ctx.lineWidth = px(on ? 6.5 : 4.2); ctx.stroke(P.sub[n]);
     }
     ctx.globalAlpha = 1;
-    // selected buses on top, bold
-    for (const no of selBuses()) {
-      const p = P.bus[no];
-      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = px(10); ctx.stroke(p);
-      ctx.strokeStyle = COL.busInk; ctx.lineWidth = px(7.5); ctx.stroke(p);
-      ctx.strokeStyle = COL.bus; ctx.lineWidth = px(5); ctx.stroke(p);
+    // selected buses on top, bold; with several on, earlier ones are drawn a little wider
+    // underneath so that where two share a road both colours still show
+    const on = selBuses();
+    for (const no of on) {
+      const p = P.bus[no], c = busCol(no);
+      const step = on.length > 1 ? Math.min(3.4, 8 / (on.length - 1)) : 0;   // at most 8 px wider in all
+      const w = 5 + (on.length - 1 - on.indexOf(no)) * step;
+      ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = px(w + 5); ctx.stroke(p);
+      ctx.strokeStyle = c.k; ctx.lineWidth = px(w + 2.5); ctx.stroke(p);
+      ctx.strokeStyle = c.f; ctx.lineWidth = px(w); ctx.stroke(p);
     }
 
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -591,7 +611,7 @@ body {
     const busList = any ? D.buses.filter(b => buses.includes(b.no)) : D.buses;
     const subList = any ? subs : Object.keys(D.subway);
     for (const n of subList) badgeRun(D.subway[n].samples, n, 'sub', COL.sub[n], any ? 200 : 260);
-    for (const b of busList) badgeRun(b.samples, b.no, 'bus', COL.bus, any ? 170 : 210);
+    for (const b of busList) badgeRun(b.samples, b.no, 'bus', busCol(b.no), any ? 170 : 210);
 
     for (const v of order.filter(v => !v.st.c)) {
       if (inPlay && v.st.p === 1 && z < 1.6 && buses.length > 0) continue;
@@ -625,9 +645,9 @@ body {
         ctx.fillStyle = '#FFFFFF'; ctx.font = `700 12.5px ${FONT}`;
       } else {
         roundRect(b.x - b.w / 2, b.y - b.h / 2, b.w, b.h, 6);
-        ctx.fillStyle = COL.bus; ctx.fill();
-        ctx.lineWidth = 1.5; ctx.strokeStyle = COL.busInk; ctx.stroke();
-        ctx.fillStyle = COL.busText; ctx.font = `700 12px ${FONT}`;
+        ctx.fillStyle = b.colour.f; ctx.fill();
+        ctx.lineWidth = 1.5; ctx.strokeStyle = b.colour.k; ctx.stroke();
+        ctx.fillStyle = b.colour.t; ctx.font = `700 12px ${FONT}`;
       }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(b.text, b.x, b.y + 0.5);
@@ -689,7 +709,14 @@ body {
   }
   function clearAll() { sel.length = 0; changed(); }
   function changed() {
-    for (const c of chipsEl.children) c.setAttribute('aria-pressed', String(isOn(c.dataset.key)));
+    for (const c of chipsEl.children) {
+      c.setAttribute('aria-pressed', String(isOn(c.dataset.key)));
+      if (!c.dataset.key.startsWith('bus:')) continue;
+      const sw = c.querySelector('.sw'), col = busCol(c.dataset.key.slice(4));
+      const multi = isOn(c.dataset.key) && col !== LIME;
+      sw.style.background = multi ? col.f : '';
+      sw.style.boxShadow = multi ? `inset 0 0 0 1.5px ${col.k}, 0 0 0 1.5px #FFFFFF` : '';
+    }
     renderDetail();
     requestAnimationFrame(() => fit(true));
   }
@@ -710,14 +737,18 @@ body {
     const others = sel.length > 1 ? ` · 함께 선택 ${sel.length - 1}개` : '';
     if (key.startsWith('sub:')) {
       const n = key.slice(4);
-      badge.className = 'badge sub'; badge.style.background = COL.sub[n]; badge.textContent = n;
+      badge.className = 'badge sub'; badge.style.background = COL.sub[n]; badge.style.color = ''; badge.style.boxShadow = ''; badge.textContent = n;
       document.getElementById('d-title').textContent = `부산 도시철도 ${n}호선`;
       document.getElementById('d-sub').textContent = D.subway[n].ends + others;
       list.hidden = true;
       return;
     }
     const b = D.buses.find(x => x.no === key.slice(4));
-    badge.className = 'badge bus'; badge.style.background = ''; badge.textContent = b.no;
+    badge.className = 'badge bus'; badge.textContent = b.no;
+    const bc = busCol(b.no);
+    badge.style.background = bc === LIME ? '' : bc.f;
+    badge.style.color = bc === LIME ? '' : bc.t;
+    badge.style.boxShadow = bc === LIME ? '' : `inset 0 0 0 1.5px ${bc.k}`;
     document.getElementById('d-title').textContent = b.part ? `${b.from} → ${b.turn}` : `${b.from} ↔ ${b.turn}`;
     document.getElementById('d-sub').textContent = (b.part ? `타는 구간만 · 정류장 ${b.stops.length}곳 · ${b.km} km` : `정류장 ${b.stops.length}곳 · 한 바퀴 ${b.km} km`) + others;
     b.stops.forEach((i, k) => {
